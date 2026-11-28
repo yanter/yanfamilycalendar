@@ -1,0 +1,15 @@
+import { Outlet } from 'react-router-dom';
+import { BottomNav } from './BottomNav';
+import { Sidebar } from './Sidebar';
+
+export function AppShell() {
+  return (
+    <div className="shell">
+      <Sidebar />
+      <main className="shell__main">
+        <Outlet />
+      </main>
+      <BottomNav />
+    </div>
+  );
+}

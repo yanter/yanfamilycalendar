@@ -1,0 +1,98 @@
+/* Layout concept: a quiet porcelain room with one plum accent; the month grid is the centrepiece,
+   everything else sits back in soft surfaces. Member colours are the only other colour on screen. */
+:root {
+  --bg: #f4f3f7;
+  --bg-glow: #ece6f1;
+  --surface: #ffffff;
+  --surface-2: #f9f8fb;
+  --ink: #25212e;
+  --muted: #7a7486;
+  --line: #e7e3ec;
+  --line-strong: #d8d2e0;
+  --accent: #7b5e86;
+  --accent-deep: #5d4568;
+  --accent-soft: #efe8f2;
+  --on-accent: #ffffff;
+  --danger: #b4505f;
+  --danger-soft: #f8e6e9;
+  --focus: #9b7ca8;
+
+  --m-rose: #d4818f;  --m-rose-soft: #f8e7ea;
+  --m-sage: #6f9d7f;  --m-sage-soft: #e3efe6;
+  --m-sky: #6c97c8;   --m-sky-soft: #e3ecf7;
+  --m-lilac: #9a7fc4; --m-lilac-soft: #ede7f7;
+  --m-sand: #c19a5f;  --m-sand-soft: #f6eddd;
+  --m-teal: #4f9b98;  --m-teal-soft: #ddefee;
+
+  --shadow-sm: 0 1px 2px rgb(37 33 46 / 0.04), 0 2px 6px rgb(37 33 46 / 0.04);
+  --shadow-md: 0 2px 4px rgb(37 33 46 / 0.04), 0 10px 30px rgb(61 44 74 / 0.08);
+  --shadow-lg: 0 8px 20px rgb(37 33 46 / 0.08), 0 30px 80px rgb(61 44 74 / 0.18);
+
+  --font-display: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-ui: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #15131a;
+    --bg-glow: #1f1a26;
+    --surface: #1e1b25;
+    --surface-2: #24202c;
+    --ink: #eeeaf3;
+    --muted: #a39dae;
+    --line: #2f2a38;
+    --line-strong: #3d3747;
+    --accent: #c4a7d0;
+    --accent-deep: #9d7cab;
+    --accent-soft: #2e2536;
+    --on-accent: #1b1520;
+    --danger: #e48a98;
+    --danger-soft: #3a2328;
+    --focus: #c4a7d0;
+    --m-rose: #e59aa7;  --m-rose-soft: #3a252b;
+    --m-sage: #8dbb9b;  --m-sage-soft: #223229;
+    --m-sky: #8db3df;   --m-sky-soft: #1f2b3a;
+    --m-lilac: #b69ade; --m-lilac-soft: #2c2539;
+    --m-sand: #d8b47c;  --m-sand-soft: #352c1f;
+    --m-teal: #74c0bc;  --m-teal-soft: #1d3333;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-md: 0 2px 4px rgb(0 0 0 / 0.25), 0 12px 30px rgb(0 0 0 / 0.35);
+    --shadow-lg: 0 10px 30px rgb(0 0 0 / 0.4), 0 30px 80px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #15131a;
+  --bg-glow: #1f1a26;
+  --surface: #1e1b25;
+  --surface-2: #24202c;
+  --ink: #eeeaf3;
+  --muted: #a39dae;
+  --line: #2f2a38;
+  --line-strong: #3d3747;
+  --accent: #c4a7d0;
+  --accent-deep: #9d7cab;
+  --accent-soft: #2e2536;
+  --on-accent: #1b1520;
+  --danger: #e48a98;
+  --danger-soft: #3a2328;
+  --focus: #c4a7d0;
+  --m-rose: #e59aa7;  --m-rose-soft: #3a252b;
+  --m-sage: #8dbb9b;  --m-sage-soft: #223229;
+  --m-sky: #8db3df;   --m-sky-soft: #1f2b3a;
+  --m-lilac: #b69ade; --m-lilac-soft: #2c2539;
+  --m-sand: #d8b47c;  --m-sand-soft: #352c1f;
+  --m-teal: #74c0bc;  --m-teal-soft: #1d3333;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 0.25), 0 12px 30px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 10px 30px rgb(0 0 0 / 0.4), 0 30px 80px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
