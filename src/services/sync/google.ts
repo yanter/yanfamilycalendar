@@ -7,8 +7,12 @@ import { SyncError, type CalendarProvider } from './types';
  * Google Calendar via Google Identity Services (token model, browser only).
  * Needs VITE_GOOGLE_CLIENT_ID: see docs/SYNC_SETUP.md.
  */
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+const EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+// Lets sync see every calendar the person shows in Google (Family, shared ones, etc.).
+const LIST_SCOPE = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
+const SCOPE = `${EVENTS_SCOPE} ${LIST_SCOPE}`;
+const BASE = 'https://www.googleapis.com/calendar/v3';
+const API = `${BASE}/calendars/primary/events`;
 const KEY = 'hearth.google';
 
 interface TokenClient {
@@ -18,7 +22,7 @@ interface GoogleOAuth {
   initTokenClient(cfg: {
     client_id: string;
     scope: string;
-    callback: (r: { access_token?: string; expires_in?: number; error?: string }) => void;
+    callback: (r: { access_token?: string; expires_in?: number; scope?: string; error?: string }) => void;
   }): TokenClient;
   revoke(token: string, cb: () => void): void;
 }
@@ -28,7 +32,7 @@ declare global {
   }
 }
 
-let token: { value: string; expires: number } | null = storage.get(KEY, null);
+let token: { value: string; expires: number; scope?: string } | null = storage.get(KEY, null);
 
 function loadGis(): Promise<GoogleOAuth> {
   if (window.google?.accounts?.oauth2) return Promise.resolve(window.google.accounts.oauth2);
@@ -51,7 +55,11 @@ async function requestToken(prompt: '' | 'consent'): Promise<string> {
       scope: SCOPE,
       callback: (r) => {
         if (r.error || !r.access_token) return reject(new SyncError(r.error ?? 'Google sign-in was cancelled.'));
-        token = { value: r.access_token, expires: Date.now() + (r.expires_in ?? 3600) * 1000 - 60_000 };
+        token = {
+          value: r.access_token,
+          expires: Date.now() + (r.expires_in ?? 3600) * 1000 - 60_000,
+          scope: r.scope,
+        };
         storage.set(KEY, token);
         resolve(token.value);
       },
@@ -61,6 +69,8 @@ async function requestToken(prompt: '' | 'consent'): Promise<string> {
 }
 
 async function accessToken() {
+  // People who connected before all calendars were synced must grant the extra scope once.
+  if (token && !token.scope?.includes(LIST_SCOPE)) return requestToken('consent');
   if (token && token.expires > Date.now()) return token.value;
   return requestToken('');
 }
@@ -83,7 +93,31 @@ interface GEvent {
   end: { date?: string; dateTime?: string };
 }
 
-const fromGoogle = (g: GEvent): CalendarEvent => {
+interface GCalendar {
+  id: string;
+  summary?: string;
+  summaryOverride?: string;
+  primary?: boolean;
+  selected?: boolean;
+  hidden?: boolean;
+  deleted?: boolean;
+}
+
+/** Calendars the person has ticked in Google Calendar's sidebar. */
+async function visibleCalendars(): Promise<GCalendar[]> {
+  const out: GCalendar[] = [];
+  let pageToken: string | undefined;
+  do {
+    const q = new URLSearchParams({ minAccessRole: 'reader', maxResults: '250' });
+    if (pageToken) q.set('pageToken', pageToken);
+    const data = await api<{ items?: GCalendar[]; nextPageToken?: string }>(`${BASE}/users/me/calendarList?${q}`);
+    out.push(...(data.items ?? []));
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+  return out.filter((c) => c.primary || (c.selected && !c.hidden && !c.deleted));
+}
+
+const fromGoogle = (g: GEvent, cal?: GCalendar): CalendarEvent => {
   const allDay = Boolean(g.start.date);
   // Google all-day end dates are exclusive; store the last day instead.
   const end = allDay ? new Date(new Date(`${g.end.date}T00:00`).getTime() - 86_400_000) : new Date(g.end.dateTime!);
@@ -96,9 +130,13 @@ const fromGoogle = (g: GEvent): CalendarEvent => {
     memberIds: [],
     category: 'general',
     location: g.location,
-    notes: g.description,
+    notes:
+      cal && !cal.primary
+        ? [`From the "${cal.summaryOverride ?? cal.summary ?? 'shared'}" calendar`, g.description].filter(Boolean).join('\n\n')
+        : g.description,
     source: 'google',
-    externalId: g.id,
+    // Primary-calendar ids stay unprefixed so events synced before keep updating in place.
+    externalId: !cal || cal.primary ? g.id : `${cal.id}|${g.id}`,
   };
 };
 
@@ -122,15 +160,26 @@ export const googleProvider: CalendarProvider = {
     storage.remove(KEY);
   },
   async pull({ from, to }) {
-    const q = new URLSearchParams({
-      timeMin: from.toISOString(),
-      timeMax: to.toISOString(),
-      singleEvents: 'true',
-      orderBy: 'startTime',
-      maxResults: '250',
-    });
-    const data = await api<{ items: GEvent[] }>(`${API}?${q}`);
-    return data.items.map(fromGoogle);
+    const events: CalendarEvent[] = [];
+    for (const cal of await visibleCalendars()) {
+      let pageToken: string | undefined;
+      do {
+        const q = new URLSearchParams({
+          timeMin: from.toISOString(),
+          timeMax: to.toISOString(),
+          singleEvents: 'true',
+          orderBy: 'startTime',
+          maxResults: '250',
+        });
+        if (pageToken) q.set('pageToken', pageToken);
+        const data = await api<{ items?: GEvent[]; nextPageToken?: string }>(
+          `${BASE}/calendars/${encodeURIComponent(cal.id)}/events?${q}`,
+        );
+        events.push(...(data.items ?? []).filter((g) => g.start).map((g) => fromGoogle(g, cal)));
+        pageToken = data.nextPageToken;
+      } while (pageToken);
+    }
+    return events;
   },
   async push(e) {
     const body = e.allDay

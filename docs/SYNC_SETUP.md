@@ -12,8 +12,10 @@ for local development.
 1. Go to https://console.cloud.google.com and create a project (for example "Yan Family Calendar").
 2. APIs & Services → Library → enable **Google Calendar API**.
 3. APIs & Services → OAuth consent screen: user type **External**, app name "Yan Family Calendar",
-   your email as support and developer contact. Add the scope
-   `https://www.googleapis.com/auth/calendar.events`.
+   your email as support and developer contact. Add the scopes
+   `https://www.googleapis.com/auth/calendar.events` and
+   `https://www.googleapis.com/auth/calendar.calendarlist.readonly` (the second lets sync see
+   every calendar, such as shared family calendars).
 4. While the app is in **Testing**, add each family member's Google address under **Test users**
    (up to 100 allowed). This avoids Google's app verification for a private family app.
 5. APIs & Services → Credentials → Create credentials → **OAuth client ID** → Web application.
@@ -43,7 +45,8 @@ This is separate from calendar sync. In Supabase → Authentication → Provider
 
 ## How syncing works
 
-- **Pull:** "Sync now" reads the person's main calendar for the past month and next six months
+- **Pull:** "Sync now" reads every calendar the person has ticked in Google Calendar's sidebar
+  (Outlook: the main calendar) for the past month and next six months
   and stores those events in the family calendar, marked with a Google or Outlook badge.
   Running it again updates them instead of duplicating them.
 - **Push:** when adding an event, choose "Also add to Google Calendar / Outlook" to create it there too.
