@@ -14,6 +14,7 @@ env:
   # Public values only: Vite bakes them into the browser bundle.
   # The anon key is meant to be public; row-level security protects the data.
   VITE_SUPABASE_URL: https://supabase.terrystravels.com
+  VITE_GOOGLE_CLIENT_ID: 171753841593-5ha7d2me3c8pbl1lpgkqveget7q6jjga.apps.googleusercontent.com
   VITE_SUPABASE_ANON_KEY: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSIsImlhdCI6MTc5NTg2MDE4MCwiZXhwIjo0OTUxNTMzNzgwLCJyb2xlIjoiYW5vbiJ9.VTUUhQJ2_6KrcLtmILVSVLuKc1LBaAke4Bb2y2gMMNU
 
 jobs:
@@ -37,7 +38,7 @@ jobs:
           build-args: |
             VITE_SUPABASE_URL=${{ env.VITE_SUPABASE_URL }}
             VITE_SUPABASE_ANON_KEY=${{ env.VITE_SUPABASE_ANON_KEY }}
-            VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
+            VITE_GOOGLE_CLIENT_ID=${{ env.VITE_GOOGLE_CLIENT_ID }}
             VITE_MICROSOFT_CLIENT_ID=${{ vars.VITE_MICROSOFT_CLIENT_ID }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
