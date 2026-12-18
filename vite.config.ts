@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => ({
           VitePWA({
             registerType: 'autoUpdate',
             includeAssets: ['icon.svg'],
+            // The privacy and terms pages are plain HTML, not app routes.
+            workbox: { navigateFallbackDenylist: [/^\/(privacy|terms)/] },
             manifest: {
               name: 'Yan Family Calendar',
               short_name: 'Yan Family',
