@@ -1,7 +1,6 @@
 import { config } from '../../config';
 import { storage, uid } from '../../lib/storage';
-import type { CalendarEvent } from '../../types';
-import { SyncError, type CalendarProvider } from './types';
+import { SyncError, type CalendarProvider, type PulledEvent } from './types';
 
 /**
  * Google Calendar via Google Identity Services (token model, browser only).
@@ -103,7 +102,10 @@ interface GCalendar {
   deleted?: boolean;
 }
 
-/** Calendars the person has ticked in Google Calendar's sidebar. */
+/**
+ * Every calendar in the person's Google calendar list, ticked in the sidebar or not.
+ * Only deleted ones are skipped: an unticked family member's calendar should still sync.
+ */
 async function visibleCalendars(): Promise<GCalendar[]> {
   const out: GCalendar[] = [];
   let pageToken: string | undefined;
@@ -114,10 +116,10 @@ async function visibleCalendars(): Promise<GCalendar[]> {
     out.push(...(data.items ?? []));
     pageToken = data.nextPageToken;
   } while (pageToken);
-  return out.filter((c) => c.primary || (c.selected && !c.hidden && !c.deleted));
+  return out.filter((c) => c.primary || !c.deleted);
 }
 
-const fromGoogle = (g: GEvent, cal?: GCalendar): CalendarEvent => {
+const fromGoogle = (g: GEvent, cal?: GCalendar): PulledEvent => {
   const allDay = Boolean(g.start.date);
   // Google all-day end dates are exclusive; store the last day instead.
   const end = allDay ? new Date(new Date(`${g.end.date}T00:00`).getTime() - 86_400_000) : new Date(g.end.dateTime!);
@@ -135,6 +137,7 @@ const fromGoogle = (g: GEvent, cal?: GCalendar): CalendarEvent => {
         ? [`From the "${cal.summaryOverride ?? cal.summary ?? 'shared'}" calendar`, g.description].filter(Boolean).join('\n\n')
         : g.description,
     source: 'google',
+    calendarName: cal?.summaryOverride ?? cal?.summary,
     // Primary-calendar ids stay unprefixed so events synced before keep updating in place.
     externalId: !cal || cal.primary ? g.id : `${cal.id}|${g.id}`,
   };
@@ -146,11 +149,15 @@ const ymd = (iso: string, addDays = 0) => {
   return d.toLocaleDateString('en-CA');
 };
 
+let lastCalendars: string[] = [];
+
 export const googleProvider: CalendarProvider = {
   id: 'google',
   label: 'Google Calendar',
   isConfigured: () => Boolean(config.googleClientId),
   isConnected: () => Boolean(token),
+  canSyncQuietly: () => Boolean(token && token.scope?.includes(LIST_SCOPE) && token.expires > Date.now()),
+  lastCalendars: () => lastCalendars,
   async connect() {
     await requestToken('consent');
   },
@@ -160,8 +167,10 @@ export const googleProvider: CalendarProvider = {
     storage.remove(KEY);
   },
   async pull({ from, to }) {
-    const events: CalendarEvent[] = [];
-    for (const cal of await visibleCalendars()) {
+    const events: PulledEvent[] = [];
+    const calendars = await visibleCalendars();
+    lastCalendars = calendars.map((c) => c.summaryOverride ?? c.summary ?? c.id);
+    for (const cal of calendars) {
       let pageToken: string | undefined;
       do {
         const q = new URLSearchParams({

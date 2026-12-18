@@ -96,6 +96,8 @@ export const outlookProvider: CalendarProvider = {
   label: 'Outlook',
   isConfigured: () => Boolean(config.microsoftClientId),
   isConnected: () => storage.get(KEY, false),
+  canSyncQuietly: () => false,
+  lastCalendars: () => ['Outlook calendar'],
   async connect() {
     const client = await msal();
     const res = await client.loginPopup({ scopes: SCOPES, prompt: 'select_account' });

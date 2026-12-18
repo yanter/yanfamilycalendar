@@ -135,18 +135,21 @@ export const supabaseRepository: Repository = {
   async upsertExternal(events) {
     if (!events.length) return;
     const rows = await Promise.all(events.map(toEventRow));
-    // member_ids is left out so assignments made in the app survive a re-sync.
-    const { error } = await db()
-      .from('events')
-      .upsert(
-        rows.map((r) => {
-          const row: Partial<typeof r> = { ...r };
-          delete row.id;
-          delete row.member_ids;
-          return row;
-        }),
-        { onConflict: 'family_id,source,external_id' },
-      );
-    if (error) throw error;
+    // member_ids is left out for untagged events so assignments made in the app survive a re-sync.
+    // Events from a family member's own calendar carry that member and are sent in a second batch
+    // (one upsert needs the same columns in every row).
+    const strip = (r: (typeof rows)[number], keepMembers: boolean) => {
+      const row: Partial<typeof r> = { ...r };
+      delete row.id;
+      if (!keepMembers) delete row.member_ids;
+      return row;
+    };
+    const tagged = rows.filter((r) => r.member_ids.length).map((r) => strip(r, true));
+    const untagged = rows.filter((r) => !r.member_ids.length).map((r) => strip(r, false));
+    for (const batch of [tagged, untagged]) {
+      if (!batch.length) continue;
+      const { error } = await db().from('events').upsert(batch, { onConflict: 'family_id,source,external_id' });
+      if (error) throw error;
+    }
   },
 };
