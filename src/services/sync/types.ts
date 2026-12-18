@@ -11,10 +11,17 @@ export interface CalendarProvider {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
   isConnected(): boolean;
+  /** True when a sync can run now without a sign-in pop-up (used for sync on open). */
+  canSyncQuietly(): boolean;
+  /** Names of the calendars read by the last pull. */
+  lastCalendars(): string[];
   /** Events from the person's calendars in the range, mapped to app events. */
-  pull(range: { from: Date; to: Date }): Promise<CalendarEvent[]>;
+  pull(range: { from: Date; to: Date }): Promise<PulledEvent[]>;
   /** Creates the event in the external calendar and returns its external id. */
   push(event: CalendarEvent): Promise<string>;
 }
+
+/** An event from an external calendar, with the name of the calendar it came from. */
+export type PulledEvent = CalendarEvent & { calendarName?: string };
 
 export class SyncError extends Error {}

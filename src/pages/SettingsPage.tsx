@@ -135,7 +135,8 @@ function ProviderRow({ provider }: { provider: CalendarProvider }) {
               onClick={() =>
                 run(async () => {
                   const n = await syncFrom(provider.id);
-                  toast(`${n} events synced from ${provider.label}`);
+                  const cals = provider.lastCalendars();
+                  toast(`${n} events synced from ${cals.length} calendar${cals.length === 1 ? '' : 's'}: ${cals.join(', ')}`);
                 })
               }
             >

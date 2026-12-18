@@ -1,9 +1,10 @@
 import { addMonths, subMonths } from 'date-fns';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { monthRange } from '../lib/dates';
 import { uid } from '../lib/storage';
 import { repository } from '../services/repository';
 import { providers, type Provider } from '../services/sync';
+import type { PulledEvent } from '../services/sync/types';
 import type { CalendarEvent, FamilyMember, NewEvent } from '../types';
 import { useAuth } from './AuthContext';
 
@@ -25,6 +26,23 @@ interface CalendarState {
   deleteMember(id: string): Promise<void>;
   syncFrom(provider: Provider): Promise<number>;
   reload(): Promise<void>;
+}
+
+/**
+ * A synced calendar named after a family member ("Katie", "Katie's school") belongs to that member,
+ * so its events get their colour and respond to the sidebar filter.
+ */
+function tagByCalendar(events: PulledEvent[], members: FamilyMember[]): CalendarEvent[] {
+  const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).map((w) => w.replace(/s$/, ''));
+  return events.map(({ calendarName, ...e }) => {
+    if (!calendarName || e.memberIds.length) return e;
+    const name = words(calendarName);
+    const match = members.filter((m) => {
+      const first = m.name.toLowerCase().split(/\s+/)[0];
+      return first && name.includes(first.replace(/s$/, ''));
+    });
+    return match.length === 1 ? { ...e, memberIds: [match[0].id] } : e;
+  });
 }
 
 const CalendarContext = createContext<CalendarState | null>(null);
@@ -52,6 +70,27 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  const syncFrom = useCallback(
+    async (provider: Provider) => {
+      const range = { from: subMonths(new Date(), 1), to: addMonths(new Date(), 6) };
+      const [pulled, people] = await Promise.all([providers[provider].pull(range), repository.listMembers()]);
+      await repository.upsertExternal(tagByCalendar(pulled, people));
+      await reload();
+      return pulled.length;
+    },
+    [reload],
+  );
+
+  // Pull from connected calendars when the app opens, so new Google events show up without "Sync now".
+  const autoSynced = useRef(false);
+  useEffect(() => {
+    if (!user || autoSynced.current) return;
+    autoSynced.current = true;
+    for (const p of Object.values(providers)) {
+      if (p.canSyncQuietly()) syncFrom(p.id).catch(() => {});
+    }
+  }, [user, syncFrom]);
 
   const visibleEvents = useMemo(
     () =>
@@ -105,13 +144,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       setMembers((list) => list.filter((m) => m.id !== id));
       setEvents((list) => list.map((e) => ({ ...e, memberIds: e.memberIds.filter((x) => x !== id) })));
     },
-    async syncFrom(provider) {
-      const range = { from: subMonths(new Date(), 1), to: addMonths(new Date(), 6) };
-      const pulled = await providers[provider].pull(range);
-      await repository.upsertExternal(pulled);
-      await reload();
-      return pulled.length;
-    },
+    syncFrom,
     reload,
   };
 

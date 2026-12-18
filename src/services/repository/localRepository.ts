@@ -48,7 +48,7 @@ export const localRepository: Repository = {
   async upsertExternal(incoming) {
     for (const ev of incoming) {
       const idx = events.findIndex((e) => e.source === ev.source && e.externalId === ev.externalId);
-      if (idx >= 0) events[idx] = { ...ev, id: events[idx].id, memberIds: events[idx].memberIds };
+      if (idx >= 0) events[idx] = { ...ev, id: events[idx].id, memberIds: ev.memberIds.length ? ev.memberIds : events[idx].memberIds };
       else events.push(ev);
     }
     persist();
